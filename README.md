@@ -10,19 +10,17 @@ Day 4 of the 12 Builds of Christmas: a Burnout 3 style crash mode for your phone
 4. The watcher bumps `version.json`, commits, and pushes. The card moves to **Deploying**, and to **Live** once GitHub Pages serves the new version.
 5. The game in the Notion embed checks `version.json` every 8 seconds and reloads itself between runs. You never refresh Notion.
 
-## Setup (once)
+## Setup (once, on your Mac)
 
-```bash
-brew install gh && gh auth login        # GitHub CLI
-npm i -g @anthropic-ai/claude-code      # Claude Code, signed in
-./setup.sh crash-junction               # creates the repo, turns on Pages, writes .env
-```
-
-Then:
-
-1. Create a Notion internal integration, paste its token into `.env` as `NOTION_TOKEN`, and add the integration to the Day 4 page (••• → Connections).
-2. In Notion, paste the Pages URL into the Day 4 page and choose **Embed**.
-3. Run `node watcher/watch.mjs` and leave it running while you record.
+1. In GitHub, open **Settings → Pages**, set Source to **Deploy from a branch**, then choose **main** and **/ (root)**. The game appears at https://seanmcd1.github.io/crash-junction/ after about a minute.
+2. Run:
+   ```bash
+   git clone https://github.com/seanmcd1/crash-junction && cd crash-junction
+   npm i -g @anthropic-ai/claude-code   # if Claude Code isn't installed yet; sign in once with `claude`
+   cp .env.example .env
+   ```
+3. Create a Notion internal integration (notion.so/profile/integrations), paste its token into `.env` as `NOTION_TOKEN`, and add the integration to the Day 4 page (••• → Connections).
+4. Run `node watcher/watch.mjs` and leave it running while you record.
 
 ## Playing
 
