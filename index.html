@@ -89,6 +89,12 @@ transition:transform .4s;z-index:9;pointer-events:none;white-space:nowrap;max-wi
 #toast.on{transform:translate(-50%,0)}
 #mute{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;width:38px;height:38px;border-radius:50%;border:2px solid var(--blue);background:rgba(16,24,36,.5);color:#fff;font-size:16px;pointer-events:auto;display:none}
 #mute.on{display:block}
+#timer{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);text-align:center;pointer-events:none;opacity:0;transition:opacity .25s}
+#timer.on{opacity:1}
+#timer .tl{font-size:13px;letter-spacing:.14em;color:var(--ice);text-shadow:0 2px 0 #0b1a2a}
+#timer .tv{font-size:clamp(40px,11vw,64px);line-height:.95;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.6),0 0 14px rgba(0,0,0,.35)}
+#timer.low .tv{color:#ffb020;animation:tick 1s infinite}
+@keyframes tick{0%{transform:scale(1.25)}35%{transform:scale(1)}}
 #load{font:500 13px system-ui,sans-serif;color:var(--ice);letter-spacing:.2em;margin-top:8px}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -105,6 +111,7 @@ transition:transform .4s;z-index:9;pointer-events:none;white-space:nowrap;max-wi
 <button id="cb" class="ui">CRASH<br>BREAKER</button>
 <button id="mute" class="ui" aria-label="Toggle Christmas music and sound">♪</button>
 <div class="hint" id="hint"></div>
+<div id="timer"><div class="tl">TIME LEFT</div><div class="tv" id="timerVal">15</div></div>
 <div class="rev" id="rev"><div class="revtxt" id="revtxt">HOLD TO REV</div><div class="revbar"><div class="revzone"></div><div class="revfill" id="revfill"></div></div></div>
 <div id="pops"></div>
 <div id="banner"></div>
@@ -526,7 +533,7 @@ const signalMats = [];
 
 /* ================= vehicles ================= */
 const TYPES = {
-  player: { L: 4.8, W: 2.1, H: .65, cab: 0, wheel: .18, mass: 1500, label: 'Santa', sleigh: true },
+  player: { L: 4.8, W: 2.1, H: .7, cab: 0, wheel: .4, mass: 1500, label: 'Santa', sleigh: true },
   sedan: { L: 4.6, W: 1.85, H: .7, cab: .58, cabL: .46, cabZ: -.2, wheel: .34, mass: 1350, value: 3500, label: 'Car', meter: .14, speed: [13, 17] },
   hatch: { L: 3.9, W: 1.76, H: .78, cab: .62, cabL: .55, cabZ: -.35, wheel: .32, mass: 1100, value: 2800, label: 'Hatchback', meter: .12, speed: [12, 16] },
   taxi: { L: 4.7, W: 1.86, H: .72, cab: .6, cabL: .46, cabZ: -.15, wheel: .34, mass: 1400, value: 4200, label: 'Taxi', meter: .15, color: 0xffc21a, speed: [14, 18], taxi: true },
@@ -552,6 +559,15 @@ const MAT = {
   char: new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: .9, metalness: .2 }),
   log: new THREE.MeshStandardMaterial({ color: 0x7a5534, roughness: .95 }),
 };
+const SLEIGH_MAT = {
+  trim: new THREE.MeshStandardMaterial({ color: 0xe9e1ef, metalness: .1, roughness: .45 }),
+  hood: new THREE.MeshStandardMaterial({ color: 0xe8364a, metalness: .3, roughness: .35 }),
+  inner: new THREE.MeshStandardMaterial({ color: 0x8e1020, metalness: .1, roughness: .7 }),
+  gold: new THREE.MeshStandardMaterial({ color: 0xf2b630, metalness: .6, roughness: .32 }),
+  blue: new THREE.MeshStandardMaterial({ color: 0x2f6fe0, roughness: .55 }),
+  green: new THREE.MeshStandardMaterial({ color: 0x1f8a46, roughness: .55 }),
+  red: new THREE.MeshStandardMaterial({ color: 0xd11f2e, roughness: .55 }),
+};
 const paints = new Map();
 function paint(hex) {
   if (!paints.has(hex)) paints.set(hex, new THREE.MeshStandardMaterial({ color: hex, metalness: .35, roughness: .36 }));
@@ -567,6 +583,14 @@ function buildModel(t, color, typeName) {
   const lights = [];
   if (t.sleigh) {
     bodyGeo = new THREE.BoxGeometry(t.W, t.H, t.L, 3, 2, 7);
+    { // taper the hull: narrower underneath, front bottom swept back like a sleigh prow
+      const ps = bodyGeo.attributes.position;
+      for (let i = 0; i < ps.count; i++) {
+        const y = ps.getY(i), z = ps.getZ(i);
+        if (y < 0) { ps.setX(i, ps.getX(i) * .84); if (z > 0) ps.setZ(i, z - .35 * (z / (t.L / 2))); }
+      }
+      bodyGeo.computeVertexNormals();
+    }
   } else if (t.kind === 'truck' || t.kind === 'tanker' || t.kind === 'flatbed') {
     const tl = t.L * 0.72; bodyZ = -t.L / 2 + tl / 2;
     if (t.kind === 'tanker') { bodyGeo = new THREE.CylinderGeometry(t.H / 2, t.H / 2, tl, 16, 6); bodyGeo.rotateX(Math.PI / 2); }
@@ -587,15 +611,56 @@ function buildModel(t, color, typeName) {
   }
   body.castShadow = true; root.add(body);
   if (t.sleigh) {
-    const runnerMat = new THREE.MeshStandardMaterial({ color: 0xf5c542, metalness: .7, roughness: .3 });
-    const runnerGeo = cached('sleighRunner', () => new THREE.BoxGeometry(.12, .12, t.L * 1.12));
-    for (const s of [-1, 1]) { const runner = new THREE.Mesh(runnerGeo, runnerMat); runner.position.set(s * t.W * .38, bodyY - .28, 0); root.add(runner); }
-    const back = new THREE.Mesh(cached('sleighBack', () => new THREE.BoxGeometry(t.W * .82, .5, .16)), bodyMat);
-    back.position.set(0, bodyY + .38, -t.L * .34); root.add(back);
-    const gift = new THREE.Mesh(cached('sleighGift', () => new THREE.BoxGeometry(.7, .62, .7)), paint(0x2f6bff));
-    gift.position.set(.38, bodyY + .48, -.28); root.add(gift);
-    const giftBand = new THREE.Mesh(cached('sleighGiftBand', () => new THREE.BoxGeometry(.12, .66, .72)), paint(0xf5c542));
-    giftBand.position.set(.38, bodyY + .48, -.28); root.add(giftBand);
+    // Santa's sleigh-car: sculpted red body, lavender trim, gold stripe and runners, presents in the back.
+    const W = t.W, L = t.L, hw = W / 2, top = bodyY + t.H / 2;
+    const SM = SLEIGH_MAT;
+    const box = (w, h, d, x, y, z, rx = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rx) g.rotateX(rx); g.translate(x, y, z); return g; };
+    const part = (key, mat, fn) => { const m = new THREE.Mesh(cached('sleigh_' + key, () => mergeGeometries(fn())), mat); m.castShadow = true; root.add(m); };
+    const sides = f => [-1, 1].flatMap(sg => f(sg));
+    // red upper body: tall rear tub, low dip, raised front cowl
+    part('red', bodyMat, () => [
+      ...sides(sg => [box(.2, .62, 1.8, sg * (hw - .1), top + .31, -1.5), box(.2, .18, 1.15, sg * (hw - .1), top + .09, -.02)]),
+      box(W, .62, .2, 0, top + .31, -L / 2 + .1),
+      box(W, .3, 1.85, 0, top + .15, L / 2 - .925),
+    ]);
+    part('hood', SM.hood, () => [box(W * .78, .03, 1.45, 0, top + .315, L / 2 - .85)]);
+    part('inner', SM.inner, () => [box(W - .4, .14, 1.75, 0, top + .07, -1.5), box(W - .4, .3, .55, 0, top + .15, -.32), box(W - .4, .42, .14, 0, top + .27, -.6)]);
+    // lavender trim along every top edge, plus the windscreen frame
+    part('trim', SM.trim, () => [
+      ...sides(sg => [
+        box(.28, .1, 1.85, sg * (hw - .1), top + .67, -1.5),
+        box(.28, .08, 1.15, sg * (hw - .1), top + .22, -.02),
+        box(.28, .1, .12, sg * (hw - .1), top + .44, -.6),
+        box(.1, .52, .28, sg * (hw - .1), top + .44, -.6),
+        box(.28, .1, 1.85, sg * (hw - .1), top + .36, L / 2 - .925),
+      ]),
+      box(W + .06, .1, .28, 0, top + .67, -L / 2 + .1),
+      box(W + .06, .1, .24, 0, top + .36, L / 2 - .1),
+      box(W * .92, .52, .16, 0, top + .58, .72, -.3),
+    ]);
+    part('glass', MAT.glass, () => [box(W * .7, .34, .03, 0, top + .59, .81, -.3)]);
+    // gold: side stripes, runners with upturned fronts, struts, ribbons
+    part('gold', SM.gold, () => [
+      ...sides(sg => [
+        box(.03, .09, L * .9, sg * (hw + .016), bodyY + .06, -.05),
+        box(.16, .14, L * .95, sg * W * .36, .07, -.2),
+        box(.16, .14, .78, sg * W * .36, .4, L / 2 + .07, -1.0),
+        box(.16, .14, .24, sg * W * .36, .7, L / 2 + .3),
+        box(.13, .34, .13, sg * W * .36, .27, -1.5, .3),
+        box(.13, .34, .13, sg * W * .36, .27, .95, .3),
+      ]),
+      box(.14, .72, .82, .1, top + .36, -1.7), box(.82, .72, .14, .1, top + .36, -1.7),
+      box(.12, .44, .57, -.52, top + .22, -1.1), box(.57, .44, .12, -.52, top + .22, -1.1),
+      box(.12, .48, .52, .58, top + .24, -1.0), box(.52, .48, .12, .58, top + .24, -1.0),
+    ]);
+    part('giftBlue', SM.blue, () => [box(.8, .7, .8, .1, top + .35, -1.7)]);
+    part('giftGreen', SM.green, () => [box(.55, .42, .55, -.52, top + .21, -1.1)]);
+    part('giftRed', SM.red, () => [box(.5, .46, .5, .58, top + .23, -1.0)]);
+    // headlights
+    const hlY = bodyY + .02;
+    const hl = new THREE.Mesh(cached('sleigh_hl', () => mergeGeometries([-1, 1].map(sg => box(.42, .15, .05, sg * .62, hlY, L / 2 + .02)))), MAT.head);
+    root.add(hl);
+    for (const sg of [-1, 1]) lights.push({ x: sg * .62, y: hlY, z: L / 2 + .25, head: true });
   }
   if (t.cab) {
     const cg = cached('cabin' + typeName, () => {
@@ -699,7 +764,8 @@ function updateSignals(dt) {
 }
 
 /* ================= state ================= */
-let state = 'title', timeScale = 1, slowmoT = 0, crashT = 0, settleT = 0, revT = 0, revHeld = false, revVal = 0;
+const CRASH_TIME = 15;
+let crashClock = 0, state = 'title', timeScale = 1, slowmoT = 0, crashT = 0, settleT = 0, revT = 0, revHeld = false, revVal = 0;
 let score = 0, damageCash = 0, shownScore = 0, wreckedCount = 0, chainCount = 0, bestChain = 0, curChain = 0, chainTimer = 0;
 let meterVal = 0, cbUsed = false, shake = 0, launchSpeed = 0, perfect = false, camOrbit = 0, titleOrbit = 0, lastRes = null, tankerBlastUsed = false;
 const mult = () => Math.min(5, 1 + chainCount * 0.25);
@@ -721,7 +787,7 @@ function resetRun() {
   player.mode = 'player'; player.involved = true; player.x = 1.75; player.z = -MAIN_LEN + 30; player.yaw = 0; player.speed = 0;
   cars.push(player);
   score = damageCash = shownScore = wreckedCount = chainCount = bestChain = curChain = 0; meterVal = 0; cbUsed = false; tankerBlastUsed = false;
-  crashT = settleT = 0; timeScale = 1; slowmoT = 0; revT = 0; revVal = 0; revHeld = false;
+  crashT = settleT = crashClock = 0; timeScale = 1; slowmoT = 0; revT = 0; revVal = 0; revHeld = false;
   signalCycle = false; signalPhase = 'main';
   updateHud(true);
 }
@@ -952,7 +1018,7 @@ function crashbreaker() {
   player.vy += 6; updateHud();
 }
 function finish() {
-  state = 'results'; hint(''); sparks.clear(); fire.clear(); smoke.clear(); for (const d of debris) d.on = false; for (const c of cars) c.explodeAt = 0; $('cb').classList.remove('on');
+  state = 'results'; $('timer').classList.remove('on', 'low'); silenceAudio(true); hint(''); sparks.clear(); fire.clear(); smoke.clear(); for (const d of debris) d.on = false; for (const c of cars) c.explodeAt = 0; $('cb').classList.remove('on');
   const total = Math.round(score + damageCash);
   $('resTotal').textContent = fmt(total);
   $('resStats').innerHTML = `<em>${wreckedCount}</em> cars wrecked · best chain <em>${bestChain}</em> · <em>×${mult().toFixed(2)}</em> multiplier<br>${perfect ? '<em>Perfect launch</em> · ' : ''}${cbUsed ? '<em>Crashbreaker</em> detonated' : 'Crashbreaker unused'}`;
@@ -1103,10 +1169,10 @@ $('playBtn').onclick = () => { initAudio(); startRun(); };
 $('retryBtn').onclick = () => startRun();
 $('lbBtn').onclick = () => { renderLb($('lbList'), null); showScreen('lbScr'); fetchGlobalLb(); };
 $('lbBack').onclick = () => showScreen('titleScr');
-$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '×' : '♪'; if (master) master.gain.value = muted ? 0 : .55; };
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '×' : '♪'; if (master && state !== 'results') { master.gain.cancelScheduledValues(actx.currentTime); master.gain.value = muted ? 0 : .55; } };
 
 function startRun() {
-  resetRun(); state = 'rev'; showScreen(null);
+  resetRun(); state = 'rev'; showScreen(null); silenceAudio(false); $('timer').classList.remove('on', 'low');
   $('hud').classList.add('on'); $('meter').classList.add('on'); $('rev').classList.add('on'); $('mute').classList.add('on');
   $('revtxt').textContent = 'HOLD TO REV · RELEASE IN THE GREEN';
   hint(''); signalPhase = 'cross';
@@ -1134,6 +1200,12 @@ function initAudio() {
     musicNext = actx.currentTime + .1; musicStep = 0;
   } catch (e) { actx = null; }
 }
+function silenceAudio(on) {
+  if (!master) return;
+  const t = actx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t);
+  master.gain.linearRampToValueAtTime(on || muted ? 0 : .55, t + (on ? .6 : .15));
+  if (on) engineSet(0);
+}
 function engineSet(v, freq) { if (!engGain) return; engGain.gain.setTargetAtTime(v, actx.currentTime, .08); if (freq) engOsc.frequency.setTargetAtTime(freq, actx.currentTime, .05); }
 function noise(dur, freq, vol, q = 1) {
   const s = actx.createBufferSource(); s.buffer = noiseBuf; const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; f.Q.value = q;
@@ -1154,7 +1226,7 @@ function musicNote(freq, when, dur, vol) {
   o.connect(g); g.connect(master); o.start(when); o.stop(when + dur + .02);
 }
 function updateMusic() {
-  if (!actx || muted) return;
+  if (!actx || muted || state === 'results') return;
   const now = actx.currentTime; if (musicNext < now - .5) musicNext = now;
   const carol = [329.63,329.63,329.63,329.63,329.63,329.63,329.63,392,261.63,293.66,329.63,349.23,349.23,349.23,349.23,349.23,329.63,329.63,329.63,329.63,293.66,293.66,329.63,293.66,392];
   while (musicNext < now + .18) {
@@ -1220,7 +1292,12 @@ function frame(now) {
       settleT = moving ? 0 : settleT + rdt;
       const cbWait = meterVal >= 1 && !cbUsed ? 3.5 : 0;
       if (crashT > 2 && player.y < 3 && Math.hypot(player.vx, player.vz) < 2.5) hint(meterVal >= 1 && !cbUsed ? 'TAP CRASHBREAKER!' : '');
-      if ((crashT > 3 && settleT > 1.4 + cbWait) || crashT > 24) finish();
+      crashClock += rdt;
+      if (crashT > 3 && settleT > 1.4 + cbWait && crashClock < CRASH_TIME - 3) crashClock = CRASH_TIME - 3;
+      const left = Math.max(0, Math.ceil(CRASH_TIME - crashClock));
+      const tm = $('timer'); tm.classList.add('on'); tm.classList.toggle('low', left <= 3);
+      if ($('timerVal').textContent !== String(left)) $('timerVal').textContent = left;
+      if (crashClock >= CRASH_TIME) finish();
     }
   }
   sparks.update(dt); fire.update(dt); smoke.update(dt); updateDebris(dt);
