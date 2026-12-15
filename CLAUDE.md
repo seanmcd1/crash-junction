@@ -1,6 +1,7 @@
 # Crash Junction: notes for Claude Code
 
 Single-file Three.js game (`index.html`), deployed by GitHub Pages and embedded in a Notion page.
+Changes come from cards on the Notion build board, picked up by the "Crash Junction Builder" Notion agent.
 
 ## Shape of the code
 - `TYPES`: vehicle definitions (size, mass, $ value, crash-meter fill). Add new vehicles here.
@@ -17,4 +18,5 @@ Single-file Three.js game (`index.html`), deployed by GitHub Pages and embedded 
 - Controls stay one-finger: hold to rev, drag to steer or aftertouch, tap the Crashbreaker button.
 - Keep the `checkVersion()` polling block intact. It's how the Notion embed refreshes itself after each deploy.
 - Keep the leaderboard storage key unless asked to reset it.
-- Don't edit `version.json`; the watcher writes it.
+- Every build bumps `version.json` (`version`, `title`, `builtAt`) in the same commit as the change. That bump is what makes the embed reload.
+- Never commit JavaScript that doesn't parse. One syntax error blanks the whole game.
