@@ -822,13 +822,9 @@ function involve(c, by, impact, reason) {
 }
 
 function explode(x, z, radius, power, src, label) {
-  flash(label ? .65 : .5); shake = 1.2; sfxBoom();
-  for (let i = 0; i < (LOW ? 28 : 52); i++) {
-    const a = rand(0, Math.PI * 2), sp = rand(3, 12), up = rand(2, 11);
-    fire.emit(x, rand(.5, 3), z, Math.cos(a) * sp, up, Math.sin(a) * sp, rand(.25, .65), rand(1.5, 2.4), rand(3, 6), 1, rand(.35, .7), .12, 1, -2, 1.4);
-  }
-  for (let i = 0; i < 18; i++) { const a = rand(0, Math.PI * 2), sp = rand(1, 5); smoke.emit(x + Math.cos(a) * 3, rand(3, 6), z + Math.sin(a) * 3, Math.cos(a) * sp, rand(2, 6), Math.sin(a) * sp, rand(1.2, 2.4), 2, rand(7, 12), .16, .13, .15, .45, -1.2, 1.2); }
-  for (let i = 0; i < 32; i++) { const a = rand(0, Math.PI * 2), sp = rand(8, 24); sparks.emit(x, 1.5, z, Math.cos(a) * sp, rand(4, 16), Math.sin(a) * sp, rand(.25, .65), .35, .1, 1, .85, .4, 1, 18, .6); }
+  flash(label ? .25 : .18); shake = .35; sfxCrash(.8);
+  const confetti = [0xff3855, 0xffc21a, 0x23b8ff, 0x5be37d, 0xff68c8, 0xffffff];
+  spawnDebris(x, 1.8, z, 0, 0, pick(confetti), LOW ? 24 : 44);
   for (const c of cars) {
     if (!c.active) continue;
     const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz);
