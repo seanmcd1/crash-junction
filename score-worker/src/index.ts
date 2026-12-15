@@ -30,7 +30,8 @@ function parseRun(body: unknown, raw: string): Run | null {
 		try { b = JSON.parse(raw); } catch { return null; }
 	}
 	if (!b || typeof b !== "object") return null;
-	const name = String(b.name ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3);
+	// Same cleaning as the game: up to 24 characters of letters, digits, spaces and . ' -
+	const name = String(b.name ?? "").toUpperCase().replace(/[^A-Z0-9 .'-]/g, "").replace(/\s+/g, " ").trim().slice(0, 24).trim();
 	const score = int(b.score, 5_000_000);
 	const wrecked = int(b.wrecked, 500);
 	const chain = int(b.chain, 500);
