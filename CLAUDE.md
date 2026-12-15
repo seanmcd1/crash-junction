@@ -17,6 +17,6 @@ Changes come from cards on the Notion build board, picked up by the "Crash Junct
 - Mobile first: keep draw calls low, reuse pools, no new post-processing, cap particle counts with the `LOW` flag.
 - Controls stay one-finger: hold to rev, drag to steer or aftertouch, tap the Crashbreaker button.
 - Keep the `checkVersion()` polling block intact. It's how the Notion embed refreshes itself after each deploy.
-- Keep the leaderboard storage key unless asked to reset it.
+- Keep the leaderboard storage key, `GLOBAL_LB_URL` and `SCORE_URL` unless asked. The results screen shows the combined top 10 from the `scores` branch.
 - Every build bumps `version.json` (`version`, `title`, `builtAt`) in the same commit as the change. That bump is what makes the embed reload.
 - Never commit JavaScript that doesn't parse. One syntax error blanks the whole game.

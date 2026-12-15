@@ -73,6 +73,8 @@ button.btn:disabled{opacity:.6}
 .lb{width:min(88vw,380px);margin:8px auto 6px;font-size:20px}
 .lb div{display:flex;justify-content:space-between;padding:4px 12px;border-bottom:1px solid rgba(120,195,255,.25)}
 .lb div.me{background:rgba(255,170,0,.25)}
+.lb div.lbh{font-size:14px;letter-spacing:.14em;color:var(--ice);border-bottom:1px solid var(--blue);justify-content:center}
+.lb div.lbh span{width:auto!important;flex:none!important;padding:0!important}
 .lb span:first-child{color:var(--ice);width:2em;text-align:left}
 .lb span:nth-child(2){flex:1;text-align:left;padding-left:8px}
 .stats{font-size:19px;line-height:1.5;margin:6px 0 10px;text-shadow:0 2px 0 rgba(0,0,0,.6)}
@@ -922,8 +924,8 @@ function finish() {
   $('resStats').innerHTML = `<em>${wreckedCount}</em> cars wrecked · best chain <em>${bestChain}</em> · <em>×${mult().toFixed(2)}</em> multiplier<br>${perfect ? '<em>Perfect launch</em> · ' : ''}${cbUsed ? '<em>Crashbreaker</em> detonated' : 'Crashbreaker unused'}`;
   lastRes = { total, saved: false, wrecked: wreckedCount, chain: bestChain, mult: +mult().toFixed(2), cb: cbUsed, medal: medal[0] === 'NO MEDAL' ? 'No medal' : medal[0][0] + medal[0].slice(1).toLowerCase() };
   $('ini').value = loadIni(); $('saveBtn').disabled = false; $('saveBtn').textContent = 'SAVE';
-  renderLb($('resLb'), null);
-  showScreen('resScr');
+  myEntry = null; renderLb($('resLb'), null);
+  showScreen('resScr'); fetchGlobalLb();
   $('hud').classList.remove('on'); $('meter').classList.remove('on');
   if (pendingVersion) location.reload();
 }
@@ -939,23 +941,51 @@ function sendToNotion(entry) {
   return true;
 }
 const LB_KEY = 'crashjunction.lb.v1';
-let memLb = null;
-function getLb() {
+// Combined top 10 for everyone: written by the score worker to the repo's `scores` branch.
+const GLOBAL_LB_URL = 'https://api.github.com/repos/seanmcd1/crash-junction/contents/leaderboard.json?ref=scores';
+let memLb = null, globalLb = null, myEntry = null;
+function localLb() {
   try { const v = JSON.parse(localStorage.getItem(LB_KEY)); if (Array.isArray(v)) return v; } catch (e) { }
   return memLb || [{ n: 'BRN', s: 240000 }, { n: 'ACE', s: 165000 }, { n: 'ELF', s: 110000 }, { n: 'RUD', s: 72000 }, { n: 'NIK', s: 38000 }];
 }
+function getLb() { return globalLb || localLb(); }
 function setLb(v) { memLb = v; try { localStorage.setItem(LB_KEY, JSON.stringify(v)); } catch (e) { } }
 function loadIni() { try { return localStorage.getItem('crashjunction.ini') || ''; } catch (e) { return ''; } }
-function renderLb(el, meIdx) {
-  el.innerHTML = getLb().slice(0, 10).map((r, i) => `<div class="${i === meIdx ? 'me' : ''}"><span>${i + 1}</span><span>${r.n}</span><span>${fmt(r.s)}</span></div>`).join('');
+async function fetchGlobalLb() {
+  try {
+    const r = await fetch(GLOBAL_LB_URL + '&t=' + Date.now(), { headers: { Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json(); if (!Array.isArray(j.top)) return;
+    const list = j.top.map(e => ({ n: String(e.n).slice(0, 3), s: +e.s || 0 }));
+    if (myEntry && !list.some(e => e.n === myEntry.n && e.s === myEntry.s)) { list.push(myEntry); list.sort((a, b) => b.s - a.s); }
+    globalLb = list.slice(0, 10);
+    refreshLbViews();
+  } catch (e) { }
 }
+function lbTitle() { return globalLb ? 'TOP 10 · EVERYONE' : 'TOP 10 · THIS DEVICE'; }
+function renderLb(el, meIdx) {
+  const list = getLb().slice(0, 10);
+  if (meIdx == null && myEntry) meIdx = list.findIndex(e => e.n === myEntry.n && e.s === myEntry.s);
+  el.innerHTML = `<div class="lbh"><span></span><span>${lbTitle()}</span><span></span></div>` +
+    list.map((r, i) => `<div class="${i === meIdx ? 'me' : ''}"><span>${i + 1}</span><span>${r.n}</span><span>${fmt(r.s)}</span></div>`).join('');
+}
+function refreshLbViews() {
+  if (!$('resScr').classList.contains('hide')) renderLb($('resLb'), null);
+  if (!$('lbScr').classList.contains('hide')) renderLb($('lbList'), null);
+}
+fetchGlobalLb();
 $('saveBtn').onclick = () => {
   if (!lastRes || lastRes.saved) return;
   const n = ($('ini').value || 'YOU').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3) || 'YOU';
   try { localStorage.setItem('crashjunction.ini', n); } catch (e) { }
-  const lb = getLb(); const entry = { n, s: lastRes.total }; lb.push(entry); lb.sort((a, b) => b.s - a.s); setLb(lb.slice(0, 20));
-  lastRes.saved = true; $('saveBtn').disabled = true; $('saveBtn').textContent = sendToNotion(entry) ? 'SENT TO NOTION' : 'SAVED';
-  renderLb($('resLb'), lb.indexOf(entry));
+  const entry = { n, s: lastRes.total };
+  const lb = localLb(); lb.push(entry); lb.sort((a, b) => b.s - a.s); setLb(lb.slice(0, 20));
+  const sent = sendToNotion(entry);
+  myEntry = entry;
+  if (globalLb && sent) { globalLb.push(entry); globalLb.sort((a, b) => b.s - a.s); globalLb = globalLb.slice(0, 10); }
+  lastRes.saved = true; $('saveBtn').disabled = true; $('saveBtn').textContent = sent ? 'SAVED FOR EVERYONE' : 'SAVED';
+  renderLb($('resLb'), null);
+  if (sent) { setTimeout(fetchGlobalLb, 12000); setTimeout(fetchGlobalLb, 35000); }
 };
 
 /* ================= UI ================= */
@@ -1023,7 +1053,7 @@ addEventListener('keyup', e => {
 $('cb').addEventListener('pointerdown', e => { e.stopPropagation(); crashbreaker(); });
 $('playBtn').onclick = () => { initAudio(); startRun(); };
 $('retryBtn').onclick = () => startRun();
-$('lbBtn').onclick = () => { renderLb($('lbList'), null); showScreen('lbScr'); };
+$('lbBtn').onclick = () => { renderLb($('lbList'), null); showScreen('lbScr'); fetchGlobalLb(); };
 $('lbBack').onclick = () => showScreen('titleScr');
 $('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '×' : '♪'; if (master) master.gain.value = muted ? 0 : .55; };
 
