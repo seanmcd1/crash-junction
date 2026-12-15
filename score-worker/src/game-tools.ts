@@ -8,6 +8,7 @@ import * as acorn from "acorn";
 const REPO = "seanmcd1/crash-junction";
 const BRANCH = "main";
 const GAME = "index.html";
+const PAGES_URL = "https://seanmcd1.github.io/crash-junction";
 
 async function gh(path: string, init: RequestInit = {}) {
 	const token = process.env.GITHUB_TOKEN;
@@ -106,6 +107,25 @@ export function registerGameTools(worker: Worker) {
 			const commit = (await (await gh("git/commits", { method: "POST", body: JSON.stringify({ message: `${version}: ${title}`, tree: tree.sha, parents: [parent] }) })).json()) as { sha: string };
 			await gh(`git/refs/heads/${BRANCH}`, { method: "PATCH", body: JSON.stringify({ sha: commit.sha }) });
 			return `SHIPPED ${version}. Commit: https://github.com/${REPO}/commit/${commit.sha} . Live in about a minute; embedded copies reload themselves.`;
+		},
+	});
+
+	worker.tool("waitUntilLive", {
+		title: "Wait until Crash Junction is live",
+		description: "After shipping, check GitHub Pages until it serves the given version (waits up to about 50 seconds per call). Returns LIVE when players can see it, or NOT YET with the version currently served. Call it again if it says NOT YET.",
+		schema: j.object({
+			version: j.string().describe("The version returned by shipGameChange, e.g. v4"),
+		}),
+		execute: async ({ version }) => {
+			let seen = "unknown";
+			for (let i = 0; i < 10; i++) {
+				try {
+					const r = await fetch(`${PAGES_URL}/version.json?t=${Date.now()}`, { cache: "no-store" } as RequestInit);
+					if (r.ok) { seen = String(((await r.json()) as { version?: string }).version); if (seen === version) return `LIVE ${version} at ${PAGES_URL}/`; }
+				} catch { }
+				await new Promise(res => setTimeout(res, 5000));
+			}
+			return `NOT YET: GitHub Pages is still serving ${seen}. Call waitUntilLive again.`;
 		},
 	});
 }
