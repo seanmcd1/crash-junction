@@ -103,7 +103,7 @@ transition:transform .4s;z-index:9;pointer-events:none;white-space:nowrap;max-wi
 </div>
 <div class="meter" id="meter"><div class="lbl">CRASHBREAKER</div><div class="bar"><div class="fill" id="fill"></div></div></div>
 <button id="cb" class="ui">CRASH<br>BREAKER</button>
-<button id="mute" class="ui" aria-label="Toggle sound">♪</button>
+<button id="mute" class="ui" aria-label="Toggle Christmas music and sound">♪</button>
 <div class="hint" id="hint"></div>
 <div class="rev" id="rev"><div class="revtxt" id="revtxt">HOLD TO REV</div><div class="revbar"><div class="revzone"></div><div class="revfill" id="revfill"></div></div></div>
 <div id="pops"></div>
@@ -1111,7 +1111,7 @@ function launch() {
 }
 
 /* ================= audio (synthesised, no files) ================= */
-let actx = null, master = null, noiseBuf = null, engOsc = null, engGain = null, muted = false, lastCrashSfx = 0;
+let actx = null, master = null, noiseBuf = null, engOsc = null, engGain = null, muted = false, lastCrashSfx = 0, musicNext = 0, musicStep = 0;
 function initAudio() {
   if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
   try {
@@ -1120,6 +1120,7 @@ function initAudio() {
     noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     engOsc = actx.createOscillator(); engOsc.type = 'sawtooth'; const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700;
     engGain = actx.createGain(); engGain.gain.value = 0; engOsc.connect(f); f.connect(engGain); engGain.connect(master); engOsc.frequency.value = 50; engOsc.start();
+    musicNext = actx.currentTime + .1; musicStep = 0;
   } catch (e) { actx = null; }
 }
 function engineSet(v, freq) { if (!engGain) return; engGain.gain.setTargetAtTime(v, actx.currentTime, .08); if (freq) engOsc.frequency.setTargetAtTime(freq, actx.currentTime, .05); }
@@ -1136,6 +1137,21 @@ function thump(f0, dur, vol) {
 function sfxCrash(i) { if (!actx || clock - lastCrashSfx < .05) return; lastCrashSfx = clock; noise(.25 + i * .5, 600 + i * 2600, .25 + i * .6); thump(110, .3 + i * .3, .3 + i * .5); if (i > .5) noise(.6, 7000, .12, .5); }
 function sfxBoom() { if (!actx) return; noise(.65, 900, .42); thump(90, .5, .38); }
 function sfxLaunch() { if (!actx) return; noise(.5, 2400, .3); }
+function musicNote(freq, when, dur, vol) {
+  const o = actx.createOscillator(), g = actx.createGain(); o.type = 'triangle'; o.frequency.value = freq;
+  g.gain.setValueAtTime(.001, when); g.gain.exponentialRampToValueAtTime(vol, when + .025); g.gain.exponentialRampToValueAtTime(.001, when + dur);
+  o.connect(g); g.connect(master); o.start(when); o.stop(when + dur + .02);
+}
+function updateMusic() {
+  if (!actx || muted) return;
+  const now = actx.currentTime; if (musicNext < now - .5) musicNext = now;
+  const carol = [329.63,329.63,329.63,329.63,329.63,329.63,329.63,392,261.63,293.66,329.63,349.23,349.23,349.23,349.23,349.23,329.63,329.63,329.63,329.63,293.66,293.66,329.63,293.66,392];
+  while (musicNext < now + .18) {
+    const f = carol[musicStep % carol.length]; musicNote(f, musicNext, .22, .055);
+    if (musicStep % 4 === 0) musicNote(f * .5, musicNext, .42, .025);
+    musicStep++; musicNext += .28;
+  }
+}
 
 /* ================= version polling (auto-refresh when a new build is pushed) ================= */
 let knownVersion = null, pendingVersion = null;
@@ -1162,6 +1178,7 @@ function frame(now) {
   const dt = rdt * timeScale;
 
   updateSignals(dt);
+  updateMusic();
   if (state === 'title') { updateTraffic(dt); }
   else {
     if (state === 'rev') {
