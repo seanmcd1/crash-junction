@@ -423,20 +423,22 @@ crossRoad.rotation.x = -Math.PI / 2; crossRoad.position.y = 0.025; crossRoad.rec
   }
 })();
 
-/* billboards (fictional ads) */
+/* billboards (Notion adverts) */
 const BILLBOARDS = [[-23, -120, .35], [23, -45, -.35], [-23, 55, .4], [40, -23, Math.PI / 2 + .3]];
 function adTex(big, small, bg1, bg2, fg) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d');
   const g = x.createLinearGradient(0, 0, 512, 256); g.addColorStop(0, bg1); g.addColorStop(1, bg2); x.fillStyle = g; x.fillRect(0, 0, 512, 256);
   x.globalAlpha = .18; x.fillStyle = '#fff'; for (let i = 0; i < 6; i++) { x.beginPath(); x.arc(rand(0, 512), rand(0, 256), rand(30, 120), 0, 7); x.fill(); } x.globalAlpha = 1;
+  x.fillStyle = '#fff'; x.fillRect(222, 18, 68, 68); x.strokeStyle = 'rgba(0,0,0,.2)'; x.lineWidth = 5; x.strokeRect(222, 18, 68, 68);
+  x.fillStyle = bg2; x.font = '900 64px Arial,sans-serif'; x.fillText('N', 256, 73);
   x.fillStyle = fg; x.textAlign = 'center'; x.font = 'italic 900 104px "Barlow Condensed","Arial Narrow",Impact,sans-serif';
   x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowOffsetY = 5; x.fillText(big, 256, 140);
   x.font = 'italic 700 40px "Barlow Condensed","Arial Narrow",sans-serif'; x.shadowOffsetY = 3; x.fillText(small, 256, 205);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 (function billboards() {
-  const ads = [['12 BUILDS', 'OF CHRISTMAS · DAY 4', '#0d3b66', '#1b6aa5', '#ffcf3a'], ['TURBO COLA', 'DRINK FAST. CRASH HARD.', '#a50f25', '#e0382b', '#fff4e0'],
-    ['SNOWLINE', 'SKI RESORT · 12 MILES', '#1d5c4b', '#3e9c80', '#f6f6f2'], ['MOTEL 66', 'VACANCY · FREE ICE', '#e2770f', '#f5b62a', '#1b1b1b']];
+  const ads = [['NOTION', 'MAKE SPACE FOR IDEAS', '#111111', '#f7f7f5', '#ffffff'], ['NOTION', 'WRITE. PLAN. BUILD.', '#f4f1ea', '#111111', '#ffffff'],
+    ['NOTION', 'ONE WORKSPACE. TOGETHER.', '#ff6b5f', '#111111', '#ffffff'], ['NOTION', 'YOUR TEAM, IN SYNC.', '#e9e4dc', '#111111', '#111111']];
   const steel = new THREE.MeshStandardMaterial({ color: 0x8a9096, metalness: .7, roughness: .45 });
   BILLBOARDS.forEach(([x, z, ry], i) => {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = Math.PI + ry;
