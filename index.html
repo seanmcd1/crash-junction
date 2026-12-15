@@ -684,7 +684,7 @@ function updateSignals(dt) {
 /* ================= state ================= */
 let state = 'title', timeScale = 1, slowmoT = 0, crashT = 0, settleT = 0, revT = 0, revHeld = false, revVal = 0;
 let score = 0, damageCash = 0, shownScore = 0, wreckedCount = 0, chainCount = 0, bestChain = 0, curChain = 0, chainTimer = 0;
-let meterVal = 0, cbUsed = false, shake = 0, launchSpeed = 0, perfect = false, camOrbit = 0, titleOrbit = 0, lastRes = null;
+let meterVal = 0, cbUsed = false, shake = 0, launchSpeed = 0, perfect = false, camOrbit = 0, titleOrbit = 0, lastRes = null, tankerBlastUsed = false;
 const mult = () => Math.min(5, 1 + chainCount * 0.25);
 
 function resetRun() {
@@ -703,7 +703,7 @@ function resetRun() {
   player = new Car('player', 0xd81e0c);
   player.mode = 'player'; player.involved = true; player.x = 1.75; player.z = -MAIN_LEN + 30; player.yaw = 0; player.speed = 0;
   cars.push(player);
-  score = damageCash = shownScore = wreckedCount = chainCount = bestChain = curChain = 0; meterVal = 0; cbUsed = false;
+  score = damageCash = shownScore = wreckedCount = chainCount = bestChain = curChain = 0; meterVal = 0; cbUsed = false; tankerBlastUsed = false;
   crashT = settleT = 0; timeScale = 1; slowmoT = 0; revT = 0; revVal = 0; revHeld = false;
   signalCycle = false; signalPhase = 'main';
   updateHud(true);
@@ -813,20 +813,20 @@ function involve(c, by, impact, reason) {
   meterVal = Math.min(1, meterVal + c.t.meter);
   const big = c.t.value >= 18000;
   popup(c, reason || c.t.label, fmt(value), chain ? 'CHAIN ×' + m.toFixed(2).replace(/0$/, '') : '', (chain ? 'chain ' : '') + (big ? 'huge' : ''));
-  if (c.t.explodes) c.explodeAt = clock + 0.9;
+  if (c.t.explodes && !tankerBlastUsed) { tankerBlastUsed = true; c.explodeAt = clock + 0.9; }
   if (big) { shake = Math.max(shake, .9); }
   sfxCrash(Math.min(1, (impact || 10) / 25) + (big ? .3 : 0));
   updateHud();
 }
 
 function explode(x, z, radius, power, src, label) {
-  flash(label ? .95 : .7); shake = 2.2; sfxBoom();
-  for (let i = 0; i < (LOW ? 60 : 110); i++) {
-    const a = rand(0, Math.PI * 2), sp = rand(3, 16), up = rand(2, 14);
-    fire.emit(x, rand(.5, 3), z, Math.cos(a) * sp, up, Math.sin(a) * sp, rand(.5, 1.2), rand(2, 3.5), rand(4, 9), 1, rand(.35, .7), .12, 1, -2, 2.2);
+  flash(label ? .65 : .5); shake = 1.2; sfxBoom();
+  for (let i = 0; i < (LOW ? 28 : 52); i++) {
+    const a = rand(0, Math.PI * 2), sp = rand(3, 12), up = rand(2, 11);
+    fire.emit(x, rand(.5, 3), z, Math.cos(a) * sp, up, Math.sin(a) * sp, rand(.25, .65), rand(1.5, 2.4), rand(3, 6), 1, rand(.35, .7), .12, 1, -2, 1.4);
   }
-  for (let i = 0; i < 40; i++) { const a = rand(0, Math.PI * 2), sp = rand(1, 6); smoke.emit(x + Math.cos(a) * 3, rand(3, 6), z + Math.sin(a) * 3, Math.cos(a) * sp, rand(2, 6), Math.sin(a) * sp, rand(2.5, 4.5), 2, rand(9, 15), .16, .13, .15, .45, -1.2, 1.2); }
-  for (let i = 0; i < 70; i++) { const a = rand(0, Math.PI * 2), sp = rand(10, 30); sparks.emit(x, 1.5, z, Math.cos(a) * sp, rand(4, 20), Math.sin(a) * sp, rand(.4, 1.1), .35, .1, 1, .85, .4, 1, 18, .8); }
+  for (let i = 0; i < 18; i++) { const a = rand(0, Math.PI * 2), sp = rand(1, 5); smoke.emit(x + Math.cos(a) * 3, rand(3, 6), z + Math.sin(a) * 3, Math.cos(a) * sp, rand(2, 6), Math.sin(a) * sp, rand(1.2, 2.4), 2, rand(7, 12), .16, .13, .15, .45, -1.2, 1.2); }
+  for (let i = 0; i < 32; i++) { const a = rand(0, Math.PI * 2), sp = rand(8, 24); sparks.emit(x, 1.5, z, Math.cos(a) * sp, rand(4, 16), Math.sin(a) * sp, rand(.25, .65), .35, .1, 1, .85, .4, 1, 18, .6); }
   for (const c of cars) {
     if (!c.active) continue;
     const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz);
@@ -939,7 +939,7 @@ function crashbreaker() {
   player.vy += 6; updateHud();
 }
 function finish() {
-  state = 'results'; hint(''); $('cb').classList.remove('on');
+  state = 'results'; hint(''); sparks.clear(); fire.clear(); smoke.clear(); for (const d of debris) d.on = false; for (const c of cars) c.explodeAt = 0; $('cb').classList.remove('on');
   const total = Math.round(score + damageCash);
   $('resTotal').textContent = fmt(total);
   $('resStats').innerHTML = `<em>${wreckedCount}</em> cars wrecked · best chain <em>${bestChain}</em> · <em>×${mult().toFixed(2)}</em> multiplier<br>${perfect ? '<em>Perfect launch</em> · ' : ''}${cbUsed ? '<em>Crashbreaker</em> detonated' : 'Crashbreaker unused'}`;
@@ -1132,7 +1132,7 @@ function thump(f0, dur, vol) {
   o.connect(g); g.connect(master); o.start(t); o.stop(t + dur);
 }
 function sfxCrash(i) { if (!actx || clock - lastCrashSfx < .05) return; lastCrashSfx = clock; noise(.25 + i * .5, 600 + i * 2600, .25 + i * .6); thump(110, .3 + i * .3, .3 + i * .5); if (i > .5) noise(.6, 7000, .12, .5); }
-function sfxBoom() { if (!actx) return; noise(1.8, 900, 1.1); thump(90, 1.2, 1); }
+function sfxBoom() { if (!actx) return; noise(.65, 900, .42); thump(90, .5, .38); }
 function sfxLaunch() { if (!actx) return; noise(.5, 2400, .3); }
 
 /* ================= version polling (auto-refresh when a new build is pushed) ================= */
