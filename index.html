@@ -932,7 +932,7 @@ function finish() {
 
 /* ================= leaderboard ================= */
 // Notion high scores: the Crash Junction score worker's webhook URL (from `ntn workers webhooks list`). Empty = local only.
-const SCORE_URL = '';
+const SCORE_URL = 'https://22158835953.webhook.notionusercontent.com/webhooks/worker/29a357b3-be76-47d2-af9a-11814ecb0ae2/01a27a72-699a-7c90-87e7-cc6d7d91aa13/eYud4UIJqQnsTFv7/score';
 function sendToNotion(entry) {
   if (!SCORE_URL || !lastRes) return false;
   const payload = { name: entry.n, score: entry.s, wrecked: lastRes.wrecked, chain: lastRes.chain, mult: lastRes.mult,
