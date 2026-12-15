@@ -1,0 +1,10 @@
+{
+  "name": "crash-junction-scores",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "tsc", "check": "tsc --noEmit" },
+  "engines": { "node": ">=22.0.0" },
+  "devDependencies": { "@types/node": "^22.9.0", "typescript": "^5.8.0" },
+  "dependencies": { "@notionhq/workers": ">=0.0.0" }
+}

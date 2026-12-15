@@ -920,7 +920,7 @@ function finish() {
   $('medal').textContent = medal[0]; $('medal').className = 'medal m' + medal[1];
   $('resTotal').textContent = fmt(total);
   $('resStats').innerHTML = `<em>${wreckedCount}</em> cars wrecked · best chain <em>${bestChain}</em> · <em>×${mult().toFixed(2)}</em> multiplier<br>${perfect ? '<em>Perfect launch</em> · ' : ''}${cbUsed ? '<em>Crashbreaker</em> detonated' : 'Crashbreaker unused'}`;
-  lastRes = { total, saved: false };
+  lastRes = { total, saved: false, wrecked: wreckedCount, chain: bestChain, mult: +mult().toFixed(2), cb: cbUsed, medal: medal[0] === 'NO MEDAL' ? 'No medal' : medal[0][0] + medal[0].slice(1).toLowerCase() };
   $('ini').value = loadIni(); $('saveBtn').disabled = false; $('saveBtn').textContent = 'SAVE';
   renderLb($('resLb'), null);
   showScreen('resScr');
@@ -929,6 +929,15 @@ function finish() {
 }
 
 /* ================= leaderboard ================= */
+// Notion high scores: the Crash Junction score worker's webhook URL (from `ntn workers webhooks list`). Empty = local only.
+const SCORE_URL = '';
+function sendToNotion(entry) {
+  if (!SCORE_URL || !lastRes) return false;
+  const payload = { name: entry.n, score: entry.s, wrecked: lastRes.wrecked, chain: lastRes.chain, mult: lastRes.mult,
+    crashbreaker: lastRes.cb, medal: lastRes.medal, build: knownVersion || 'preview' };
+  try { fetch(SCORE_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(payload), keepalive: true }).catch(() => {}); } catch (e) { return false; }
+  return true;
+}
 const LB_KEY = 'crashjunction.lb.v1';
 let memLb = null;
 function getLb() {
@@ -945,7 +954,7 @@ $('saveBtn').onclick = () => {
   const n = ($('ini').value || 'YOU').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3) || 'YOU';
   try { localStorage.setItem('crashjunction.ini', n); } catch (e) { }
   const lb = getLb(); const entry = { n, s: lastRes.total }; lb.push(entry); lb.sort((a, b) => b.s - a.s); setLb(lb.slice(0, 20));
-  lastRes.saved = true; $('saveBtn').disabled = true; $('saveBtn').textContent = 'SAVED';
+  lastRes.saved = true; $('saveBtn').disabled = true; $('saveBtn').textContent = sendToNotion(entry) ? 'SENT TO NOTION' : 'SAVED';
   renderLb($('resLb'), lb.indexOf(entry));
 };
 
