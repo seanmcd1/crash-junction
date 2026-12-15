@@ -6,7 +6,7 @@ import { Worker } from "@notionhq/workers";
 const worker = new Worker();
 export default worker;
 
-const HIGH_SCORES_DB = "437b35e6e67f81a594a2f62131c85de4";
+const HIGH_SCORES_DB = "437528c500f181e8b024f94934a907d5"; // Lumi Labs · 4. Crash Junction · high scores
 
 type Run = { name: string; score: number; wrecked: number; chain: number; mult: number; crashbreaker: boolean; medal: string; build: string };
 
