@@ -80,7 +80,7 @@ button.btn:disabled{opacity:.6}
 .stats{font-size:19px;line-height:1.5;margin:6px 0 10px;text-shadow:0 2px 0 rgba(0,0,0,.6)}
 .stats em{color:#ffc21a;font-style:italic}
 .medal{font-size:clamp(38px,11vw,64px);letter-spacing:.02em;text-shadow:0 3px 0 rgba(0,0,0,.7)}
-.mgold{color:#ffd23f}.msilver{color:#e6edf4}.mbronze{color:#e8945a}.mnone{color:#c9d2da}
+.mtop{color:#bfe3ff}.mgold{color:#ffd23f}.msilver{color:#e6edf4}.mbronze{color:#e8945a}.mnone{color:#c9d2da}
 .resTotal{font-size:clamp(44px,13vw,76px);line-height:1}
 input#ini{font:italic 800 30px var(--f);width:4.2em;text-align:center;text-transform:uppercase;background:rgba(16,24,36,.7);color:#ffc21a;border:0;border-top:2px solid var(--blue);border-bottom:2px solid var(--blue);padding:4px;margin:6px}
 .tiny{font:500 13px system-ui,sans-serif;color:rgba(230,240,250,.75);margin-top:14px;letter-spacing:.04em}
@@ -941,13 +941,13 @@ function crashbreaker() {
 function finish() {
   state = 'results'; hint(''); $('cb').classList.remove('on');
   const total = Math.round(score + damageCash);
-  const medal = total >= 260000 ? ['GOLD', 'gold'] : total >= 150000 ? ['SILVER', 'silver'] : total >= 70000 ? ['BRONZE', 'bronze'] : ['NO MEDAL', 'none'];
-  $('medal').textContent = medal[0]; $('medal').className = 'medal m' + medal[1];
   $('resTotal').textContent = fmt(total);
   $('resStats').innerHTML = `<em>${wreckedCount}</em> cars wrecked · best chain <em>${bestChain}</em> · <em>×${mult().toFixed(2)}</em> multiplier<br>${perfect ? '<em>Perfect launch</em> · ' : ''}${cbUsed ? '<em>Crashbreaker</em> detonated' : 'Crashbreaker unused'}`;
-  lastRes = { total, saved: false, wrecked: wreckedCount, chain: bestChain, mult: +mult().toFixed(2), cb: cbUsed, medal: medal[0] === 'NO MEDAL' ? 'No medal' : medal[0][0] + medal[0].slice(1).toLowerCase() };
+  myEntry = null;
+  lastRes = { total, saved: false, wrecked: wreckedCount, chain: bestChain, mult: +mult().toFixed(2), cb: cbUsed, medal: 'No medal' };
+  updateMedal();
   $('ini').value = loadIni(); $('saveBtn').disabled = false; $('saveBtn').textContent = 'SAVE';
-  myEntry = null; renderLb($('resLb'), null);
+  renderLb($('resLb'), null);
   showScreen('resScr'); fetchGlobalLb();
   $('hud').classList.remove('on'); $('meter').classList.remove('on');
   if (pendingVersion) location.reload();
@@ -992,7 +992,19 @@ function renderLb(el, meIdx) {
   el.innerHTML = `<div class="lbh"><span></span><span>${lbTitle()}</span><span></span></div>` +
     list.map((r, i) => `<div class="${i === meIdx ? 'me' : ''}"><span>${i + 1}</span><span>${r.n}</span><span>${fmt(r.s)}</span></div>`).join('');
 }
+// Medal = where this run lands on the combined top 10: 1st Gold, 2nd Silver, 3rd Bronze, 4th-10th its position.
+function updateMedal() {
+  if (!lastRes) return;
+  const others = getLb().filter(e => !(myEntry && e.n === myEntry.n && e.s === myEntry.s));
+  const rank = 1 + others.filter(e => e.s > lastRes.total).length;
+  const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : (n % 10 < 4 ? n % 10 : 0)]);
+  const m = rank === 1 ? ['GOLD', 'gold', 'Gold'] : rank === 2 ? ['SILVER', 'silver', 'Silver'] : rank === 3 ? ['BRONZE', 'bronze', 'Bronze']
+    : rank <= 10 ? [`${ord(rank).toUpperCase()} PLACE`, 'top', 'No medal'] : ['OUTSIDE THE TOP 10', 'none', 'No medal'];
+  $('medal').textContent = m[0]; $('medal').className = 'medal m' + m[1];
+  lastRes.rank = rank; lastRes.medal = m[2];
+}
 function refreshLbViews() {
+  if (state === 'results' && lastRes && !lastRes.saved) updateMedal();
   if (!$('resScr').classList.contains('hide')) renderLb($('resLb'), null);
   if (!$('lbScr').classList.contains('hide')) renderLb($('lbList'), null);
 }
