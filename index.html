@@ -565,7 +565,9 @@ function buildModel(t, color, typeName) {
   const bodyY = t.wheel + t.H / 2 - 0.06;
   let bodyGeo, bodyZ = 0, bodyMat = paint(color);
   const lights = [];
-  if (t.kind === 'truck' || t.kind === 'tanker' || t.kind === 'flatbed') {
+  if (t.sleigh) {
+    bodyGeo = new THREE.BoxGeometry(t.W, t.H, t.L, 3, 2, 7);
+  } else if (t.kind === 'truck' || t.kind === 'tanker' || t.kind === 'flatbed') {
     const tl = t.L * 0.72; bodyZ = -t.L / 2 + tl / 2;
     if (t.kind === 'tanker') { bodyGeo = new THREE.CylinderGeometry(t.H / 2, t.H / 2, tl, 16, 6); bodyGeo.rotateX(Math.PI / 2); }
     else bodyGeo = new THREE.BoxGeometry(t.W, t.H, tl, 3, 3, 8);
@@ -584,6 +586,17 @@ function buildModel(t, color, typeName) {
     logs.position.set(0, body.position.y + t.H / 2 + .32, bodyZ); logs.castShadow = true; root.add(logs);
   }
   body.castShadow = true; root.add(body);
+  if (t.sleigh) {
+    const runnerMat = new THREE.MeshStandardMaterial({ color: 0xf5c542, metalness: .7, roughness: .3 });
+    const runnerGeo = cached('sleighRunner', () => new THREE.BoxGeometry(.12, .12, t.L * 1.12));
+    for (const s of [-1, 1]) { const runner = new THREE.Mesh(runnerGeo, runnerMat); runner.position.set(s * t.W * .38, bodyY - .28, 0); root.add(runner); }
+    const back = new THREE.Mesh(cached('sleighBack', () => new THREE.BoxGeometry(t.W * .82, .5, .16)), bodyMat);
+    back.position.set(0, bodyY + .38, -t.L * .34); root.add(back);
+    const gift = new THREE.Mesh(cached('sleighGift', () => new THREE.BoxGeometry(.7, .62, .7)), paint(0x2f6bff));
+    gift.position.set(.38, bodyY + .48, -.28); root.add(gift);
+    const giftBand = new THREE.Mesh(cached('sleighGiftBand', () => new THREE.BoxGeometry(.12, .66, .72)), paint(0xf5c542));
+    giftBand.position.set(.38, bodyY + .48, -.28); root.add(giftBand);
+  }
   if (t.cab) {
     const cg = cached('cabin' + typeName, () => {
       const g = new THREE.BoxGeometry(t.W * .86, t.cab, t.L * t.cabL); const p = g.attributes.position;
@@ -605,19 +618,21 @@ function buildModel(t, color, typeName) {
   if (t.kind === 'van') {
     const wsv = new THREE.Mesh(cached('vanws', () => new THREE.BoxGeometry(t.W * .9, t.H * .32, .08)), MAT.glass); wsv.position.set(0, bodyY + t.H * .22, t.L / 2 + .01); root.add(wsv);
   }
-  const wheels = new THREE.Mesh(cached('wheels' + typeName, () => {
+  const wheels = t.sleigh ? null : new THREE.Mesh(cached('wheels' + typeName, () => {
     const zs = [t.L / 2 - Math.max(.9, t.L * .18), -(t.L / 2 - Math.max(.9, t.L * .18))];
     if (t.L > 8) zs.push(-(t.L / 2 - 2.4));
     const parts = [];
     for (const z of zs) for (const s of [-1, 1]) { const c = new THREE.CylinderGeometry(t.wheel, t.wheel, .34, 12); c.rotateZ(Math.PI / 2); c.translate(s * (t.W / 2 - .12), t.wheel, z); parts.push(c); }
     return mergeGeometries(parts);
   }), MAT.tire);
-  root.add(wheels);
+  if (wheels) root.add(wheels);
+  if (!t.sleigh) {
   const ly = t.wheel + Math.min(t.H, 1.2) * 0.55;
   const hl = new THREE.Mesh(cached('hl' + typeName, () => mergeGeometries([-1, 1].map(s => new THREE.BoxGeometry(.38, .14, .06).translate(s * t.W * .32, ly, t.L / 2 + .02)))), MAT.head);
   const tl = new THREE.Mesh(cached('tl' + typeName, () => mergeGeometries([-1, 1].map(s => new THREE.BoxGeometry(.4, .14, .06).translate(s * t.W * .36, ly, -t.L / 2 - .02)))), MAT.tail);
   root.add(hl, tl);
   for (const s of [-1, 1]) { lights.push({ x: s * t.W * .32, y: ly, z: t.L / 2 + .25, head: true }); lights.push({ x: s * t.W * .36, y: ly, z: -t.L / 2 - .2, head: false }); }
+  }
   return { root, body, lights };
 }
 
