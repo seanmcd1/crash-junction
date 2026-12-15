@@ -4,9 +4,11 @@
 //   2. updates leaderboard.json (the combined top 10) on the repo's `scores` branch,
 //      which every copy of the game reads at the end of a run.
 import { Worker } from "@notionhq/workers";
+import { registerGameTools } from "./game-tools.js";
 
 const worker = new Worker();
 export default worker;
+registerGameTools(worker);
 
 const HIGH_SCORES_DB = "437528c500f181e8b024f94934a907d5"; // Lumi Labs · 4. Crash Junction · high scores
 const REPO = "seanmcd1/crash-junction";
