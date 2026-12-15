@@ -1,0 +1,10 @@
+{
+ "updated": "2026-12-15T16:00:00Z",
+ "top": [
+  { "n": "BRN", "s": 240000, "cpu": true },
+  { "n": "ACE", "s": 165000, "cpu": true },
+  { "n": "ELF", "s": 110000, "cpu": true },
+  { "n": "RUD", "s": 72000, "cpu": true },
+  { "n": "NIK", "s": 38000, "cpu": true }
+ ]
+}
