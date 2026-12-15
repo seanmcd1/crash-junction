@@ -649,13 +649,13 @@ function buildModel(t, color, typeName) {
         box(.13, .34, .13, sg * W * .36, .27, -1.5, .3),
         box(.13, .34, .13, sg * W * .36, .27, .95, .3),
       ]),
-      box(.14, .72, .82, .1, top + .36, -1.7), box(.82, .72, .14, .1, top + .36, -1.7),
-      box(.12, .44, .57, -.52, top + .22, -1.1), box(.57, .44, .12, -.52, top + .22, -1.1),
-      box(.12, .48, .52, .58, top + .24, -1.0), box(.52, .48, .12, .58, top + .24, -1.0),
+      box(.15, 1.14, .84, .1, top + .71, -1.7), box(.84, 1.14, .15, .1, top + .71, -1.7),
+      box(.13, .82, .6, -.5, top + .55, -1.15), box(.6, .82, .13, -.5, top + .55, -1.15),
+      box(.13, .9, .55, .56, top + .59, -1.0), box(.55, .9, .13, .56, top + .59, -1.0),
     ]);
-    part('giftBlue', SM.blue, () => [box(.8, .7, .8, .1, top + .35, -1.7)]);
-    part('giftGreen', SM.green, () => [box(.55, .42, .55, -.52, top + .21, -1.1)]);
-    part('giftRed', SM.red, () => [box(.5, .46, .5, .58, top + .23, -1.0)]);
+    part('giftBlue', SM.blue, () => [box(.82, 1.12, .82, .1, top + .7, -1.7)]);
+    part('giftGreen', SM.green, () => [box(.58, .8, .58, -.5, top + .54, -1.15)]);
+    part('giftRed', SM.red, () => [box(.53, .88, .53, .56, top + .58, -1.0)]);
     // headlights
     const hlY = bodyY + .02;
     const hl = new THREE.Mesh(cached('sleigh_hl', () => mergeGeometries([-1, 1].map(sg => box(.42, .15, .05, sg * .62, hlY, L / 2 + .02)))), MAT.head);
