@@ -1189,8 +1189,17 @@ function launch() {
 
 /* ================= audio (synthesised, no files) ================= */
 let actx = null, master = null, noiseBuf = null, engOsc = null, engGain = null, muted = false, lastCrashSfx = 0, musicNext = 0, musicStep = 0;
+function unlockAudio() {
+  // Mobile browsers only start audio inside a tap: resume and play one silent sample to unlock output.
+  try {
+    if (actx.state !== 'running' && state !== 'results') actx.resume().catch(() => {});
+    const b = actx.createBuffer(1, 1, 22050), src = actx.createBufferSource(); src.buffer = b; src.connect(actx.destination); src.start(0);
+  } catch (e) { }
+}
 function initAudio() {
-  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  // iOS: play as media so the Ring/Silent switch doesn't mute the game (Safari 17+)
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+  if (actx) { unlockAudio(); return; }
   try {
     actx = new (window.AudioContext || window.webkitAudioContext)();
     master = actx.createGain(); master.gain.value = .55; master.connect(actx.destination);
@@ -1198,8 +1207,10 @@ function initAudio() {
     engOsc = actx.createOscillator(); engOsc.type = 'sawtooth'; const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700;
     engGain = actx.createGain(); engGain.gain.value = 0; engOsc.connect(f); f.connect(engGain); engGain.connect(master); engOsc.frequency.value = 50; engOsc.start();
     musicNext = actx.currentTime + .1; musicStep = 0;
+    unlockAudio();
   } catch (e) { actx = null; }
 }
+['touchend', 'click'].forEach(ev => addEventListener(ev, () => { if (state !== 'results') initAudio(); }, { passive: true }));
 let silenceTimer = 0;
 function silenceAudio(on) {
   if (!master) return;
