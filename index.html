@@ -87,7 +87,7 @@ input#ini{font:italic 800 30px var(--f);width:min(60vw,10em);text-align:center;t
 #toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translate(-50%,-160%);padding:6px 16px;font-size:18px;color:var(--ice);
 transition:transform .4s;z-index:9;pointer-events:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
 #toast.on{transform:translate(-50%,0)}
-#mute{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;width:38px;height:38px;border-radius:50%;border:2px solid var(--blue);background:rgba(16,24,36,.5);color:#fff;font-size:16px;pointer-events:auto;display:none}
+#mute{position:fixed;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));width:38px;height:38px;border-radius:50%;border:2px solid var(--blue);background:rgba(16,24,36,.5);color:#fff;font-size:16px;pointer-events:auto;display:none}
 #mute.on{display:block}
 #timer{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);text-align:center;pointer-events:none;opacity:0;transition:opacity .25s}
 #timer.on{opacity:1}
@@ -1200,12 +1200,22 @@ function initAudio() {
     musicNext = actx.currentTime + .1; musicStep = 0;
   } catch (e) { actx = null; }
 }
+let silenceTimer = 0;
 function silenceAudio(on) {
   if (!master) return;
-  const t = actx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t);
-  master.gain.linearRampToValueAtTime(on || muted ? 0 : .55, t + (on ? .6 : .15));
-  if (on) engineSet(0);
+  clearTimeout(silenceTimer);
+  const t = actx.currentTime;
+  if (on) {
+    // engine hum off immediately, everything else fades, then the whole audio engine pauses
+    engGain.gain.cancelScheduledValues(t); engGain.gain.setValueAtTime(0, t);
+    master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(0, t + .5);
+    silenceTimer = setTimeout(() => { if (state === 'results' && actx.state === 'running') actx.suspend().catch(() => {}); }, 650);
+  } else {
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(0, t); master.gain.linearRampToValueAtTime(muted ? 0 : .55, t + .15);
+  }
 }
+document.addEventListener('visibilitychange', () => { if (!actx) return; if (document.hidden) actx.suspend().catch(() => {}); else if (state !== 'results') actx.resume().catch(() => {}); });
 function engineSet(v, freq) { if (!engGain) return; engGain.gain.setTargetAtTime(v, actx.currentTime, .08); if (freq) engOsc.frequency.setTargetAtTime(freq, actx.currentTime, .05); }
 function noise(dur, freq, vol, q = 1) {
   const s = actx.createBufferSource(); s.buffer = noiseBuf; const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; f.Q.value = q;
